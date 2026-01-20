@@ -109,32 +109,6 @@ returns the resolved path.  Set to nil to disable mapping."
   :type 'function
   :group 'agent-shell)
 
-(defcustom agent-shell-container-command-runner nil
-  "Command prefix for executing commands in a container.
-
-When non-nil, both the agent command and shell commands will be
-executed using this runner.  Can be a list of strings or a function
-that takes a buffer and returns a list.
-
-Example for static devcontainer:
-  \\='(\"devcontainer\" \"exec\" \"--workspace-folder\" \".\")
-
-Example for dynamic per-agent containers:
-  (lambda (buffer)
-    (let ((config (agent-shell-get-config buffer)))
-      (pcase (map-elt config :identifier)
-        (\\='claude-code \\='(\"docker\" \"exec\" \"claude-dev\" \"--\"))
-        (\\='codex \\='(\"docker\" \"exec\" \"codex-dev\" \"--\"))
-        (_ \\='(\"devcontainer\" \"exec\" \".\")))))
-
-Example for per-session containers:
-  (lambda (buffer)
-    (if (string-match \"project-a\" (buffer-name buffer))
-        \\='(\"docker\" \"exec\" \"project-a-dev\" \"--\")
-      \\='(\"docker\" \"exec\" \"project-b-dev\" \"--\")))"
-  :type '(choice (repeat string) function)
-  :group 'agent-shell)
-
 (defcustom agent-shell-section-functions nil
   "Abnormal hook run after overlays are applied (experimental).
 Called in `agent-shell--update-fragment' after all overlays
@@ -176,19 +150,14 @@ Sources are checked in order until one returns non-nil."
                                              command-params
                                              environment-variables
                                              context-buffer)
-  "Create an ACP client, optionally wrapping with container runner.
+  "Create an ACP client.
 
 COMMAND, COMMAND-PARAMS, ENVIRONMENT-VARIABLES, and CONTEXT-BUFFER are
-passed through to `acp-make-client'.
-
-If `agent-shell-container-command-runner' is set, the command will be
-wrapped with the runner prefix."
-  (let* ((full-command (append (list command) command-params))
-         (wrapped-command (agent-shell--build-command-for-execution full-command)))
-    (acp-make-client :command (car wrapped-command)
-                     :command-params (cdr wrapped-command)
-                     :environment-variables environment-variables
-                     :context-buffer context-buffer)))
+passed through to `acp-make-client'."
+  (acp-make-client :command command
+                   :command-params command-params
+                   :environment-variables environment-variables
+                   :context-buffer context-buffer))
 
 (defcustom agent-shell-text-file-capabilities t
   "Whether agents are initialized with read/write text file capabilities.
@@ -662,24 +631,10 @@ Flow:
 
 Returns the agent configuration alist for the given buffer, or nil
 if the buffer has no agent configuration.
-
-This function is intended for use in `agent-shell-container-command-runner'
-functions to access agent config properties like :identifier, :buffer-name, etc."
+This function can be used to access agent config properties like
+:identifier, :buffer-name, etc."
   (with-current-buffer buffer
     (map-elt agent-shell--state :agent-config)))
-
-(defun agent-shell--build-command-for-execution (command)
-  "Build COMMAND for the configured execution environment.
-
-COMMAND should be a list of command parts (executable and arguments).
-Returns the adapted command if a container runner is configured,
-otherwise returns COMMAND unchanged."
-  (pcase agent-shell-container-command-runner
-    ((pred functionp)
-     (append (funcall agent-shell-container-command-runner
-                      (current-buffer)) command))
-    ((pred listp) (append agent-shell-container-command-runner command))
-    (_ command)))
 
 (cl-defun agent-shell--on-notification (&key state notification)
   "Handle incoming notification using SHELL, STATE, and NOTIFICATION."
@@ -1086,38 +1041,6 @@ If the buffer's file has changed, prompt the user to reload it."
 (defun agent-shell--resolve-path (path)
   "Resolve PATH using `agent-shell-path-resolver-function'."
   (funcall (or agent-shell-path-resolver-function #'identity) path))
-
-(defun agent-shell--get-devcontainer-workspace-path (cwd)
-  "Return devcontainer workspaceFolder for CWD, or default value if none found.
-
-See https://containers.dev for more information on devcontainers."
-  (let ((devcontainer-config-file-name (expand-file-name ".devcontainer/devcontainer.json" cwd)))
-    (condition-case _err
-        (map-elt (json-read-file devcontainer-config-file-name) 'workspaceFolder
-                 (concat "/workspaces/" (file-name-nondirectory (directory-file-name cwd)) "/"))
-      (file-missing (error "Not found: %s" devcontainer-config-file-name))
-      (permission-denied (error "Not readable: %s" devcontainer-config-file-name))
-      (json-string-format (error "No valid JSON: %s" devcontainer-config-file-name)))))
-
-(defun agent-shell--resolve-devcontainer-path (path)
-  "Resolve PATH from a devcontainer in the local filesystem, and vice versa.
-
-For example:
-
-- /workspace/README.md => /home/xenodium/projects/kitchen-sink/README.md
-- /home/xenodium/projects/kitchen-sink/README.md => /workspace/README.md"
-  (let* ((cwd (agent-shell-cwd))
-         (devcontainer-path (agent-shell--get-devcontainer-workspace-path cwd)))
-    (if (string-prefix-p cwd path)
-        (string-replace cwd devcontainer-path path)
-      (if agent-shell-text-file-capabilities
-          (if-let* ((is-dev-container (string-prefix-p devcontainer-path path))
-                    (local-path (expand-file-name (string-replace devcontainer-path cwd path))))
-              (or
-               (and (file-in-directory-p local-path cwd) local-path)
-               (error "Resolves to path outside of working directory: %s" path))
-            (error "Unexpected path outside of workspace folder: %s" path))
-        (error "Refuse to resolve to local filesystem with text file capabilities disabled: %s" path)))))
 
 (defun agent-shell--stop-reason-description (stop-reason)
   "Return a human-readable text description for STOP-REASON.
@@ -2621,13 +2544,11 @@ inserted into the shell buffer prompt."
          (proc (make-process
                 :name command
                 :buffer output-buffer
-                :command (with-current-buffer shell-buffer
-                           (agent-shell--build-command-for-execution
-                            (list shell-file-name
-                                  shell-command-switch
-                                  ;; Merge stderr into stdout output
-                                  ;; (all into output buffer)
-                                  (format "%s 2>&1" command))))
+                :command (list shell-file-name
+                               shell-command-switch
+                               ;; Merge stderr into stdout output
+                               ;; (all into output buffer)
+                               (format "%s 2>&1" command))
                 :connection-type 'pipe
                 :filter
                 (lambda (proc output)
