@@ -52,7 +52,6 @@
 (require 'project)
 (require 'transient)
 (require 'agent-shell-ui)
-(require 'svg nil :noerror)
 (require 'agent-shell-anthropic)
 (require 'agent-shell-diff)
 (require 'agent-shell-openai)
@@ -99,11 +98,6 @@ When non-nil, tool use sections are expanded."
 
 When nil (the default), user message sections are collapsed.
 When non-nil, user message sections are expanded."
-  :type 'boolean
-  :group 'agent-shell)
-
-(defcustom agent-shell-show-config-icons t
-  "Whether to show icons in agent config selection."
   :type 'boolean
   :group 'agent-shell)
 
@@ -231,16 +225,14 @@ Default is 100KB (102400 bytes)."
   :type 'integer
   :group 'agent-shell)
 
-(defcustom agent-shell-header-style (if (display-graphic-p) 'graphical 'text)
+(defcustom agent-shell-header-style 'text
   "Style for agent shell buffer headers.
 
 Can be one of:
 
- \='graphical: Display header with icon and styled text.
  \='text: Display simple text-only header.
  nil: Display no header."
-  :type '(choice (const :tag "Graphical" graphical)
-                 (const :tag "Text only" text)
+  :type '(choice (const :tag "Text only" text)
                  (const :tag "No header" nil))
   :group 'agent-shell)
 
@@ -516,33 +508,14 @@ See `agent-shell-make-agent-config' for config format."
                       :no-focus nil
                       :new-session t))
 
-(cl-defun agent-shell--config-icon (&key config)
-  "Create icon string for CONFIG if available and icons are enabled.
-Returns an empty string if no icon should be displayed."
-  (if-let* ((graphics-capable (display-graphic-p))
-            (icon-filename (if (map-elt config :icon-name)
-                               (agent-shell--fetch-agent-icon
-                                (map-elt config :icon-name))
-                             (agent-shell--make-agent-fallback-icon
-                              (map-elt config :buffer-name) 100))))
-      (with-temp-buffer
-        (insert-image (create-image icon-filename nil nil
-                                    :ascent 'center
-                                    :height (frame-char-height)))
-        (buffer-string))
-    ""))
-
 (cl-defun agent-shell-select-config (&key prompt)
   "Display PROMPT to select an agent config from `agent-shell-agent-configs'."
   (let* ((configs agent-shell-agent-configs)
          (choices (mapcar (lambda (config)
                             (let ((display-name (or (map-elt config :mode-line-name)
                                                     (map-elt config :buffer-name)
-                                                    "Unknown Agent"))
-                                  (icon (when agent-shell-show-config-icons
-                                          (agent-shell--config-icon :config config))))
-                              (cons (concat icon (when icon " ") display-name)
-                                    config)))
+                                                    "Unknown Agent")))
+                              (cons display-name config)))
                           configs))
          (selected-name (completing-read (or prompt "Select agent: ") choices nil t)))
     (map-elt choices selected-name)))
@@ -1978,14 +1951,15 @@ Returns:
 (cl-defun agent-shell--make-header (state &key qualifier bindings)
   "Return header text for current STATE.
 
-STATE should contain :agent-config with :icon-name, :buffer-name, and
-:session with :mode-id and :modes for displaying the current session mode.
+STATE should contain :agent-config with :buffer-name and :session
+for displaying the current model and session mode.
 
 QUALIFIER: Any text to prefix BINDINGS row with.
 
 BINDINGS is a list of alists defining key bindings to display, each with:
   :key         - Key string (e.g., \"n\")
   :description - Description to display (e.g., \"next hunk\")"
+  (ignore qualifier bindings)
   (unless state
     (error "STATE is required"))
   (let* ((model-name (or (map-elt (seq-find (lambda (model)
@@ -2012,124 +1986,6 @@ BINDINGS is a list of alists defining key bindings to display, each with:
                                           'font-lock-face 'font-lock-string-face))))
     (pcase agent-shell-header-style
       ((or 'none (pred null)) nil)
-      ('text text-header)
-      ('graphical
-       (if (display-graphic-p)
-           ;; +------+
-           ;; | icon | Top text line
-           ;; |      | Bottom text line
-           ;; +------+
-           ;; [Qualifier] Bindings row (optional, last row)
-           (let* ((image-height (* 3 (default-font-height)))
-                  (image-width image-height)
-                  (text-height 25)
-                  (row-spacing 0)  ; Spacing between icon/text rows and bindings row
-                  (icon-text-row-height image-height)
-                  (bindings-row-height (if (or bindings qualifier) text-height 0))
-                  (total-height (+ icon-text-row-height bindings-row-height 10))
-                  ;; Y positions for each row (baseline positions for text)
-                  (icon-y 0)
-                  (icon-text-y text-height)
-                  ;; Bindings positioned right after the bottom text (2 text lines) plus spacing
-                  (bindings-y (+ (* 3 text-height) row-spacing))
-                  (svg (svg-create (frame-pixel-width) total-height))
-                  (icon-filename
-                   (if (map-nested-elt state '(:agent-config :icon-name))
-                       (agent-shell--fetch-agent-icon (map-nested-elt state '(:agent-config :icon-name)))
-                     (agent-shell--make-agent-fallback-icon (map-nested-elt state '(:agent-config :buffer-name)) 100)))
-                  (image-type (or (agent-shell--image-type-to-mime icon-filename)
-                                  "image/png")))
-             ;; Icon
-             (when (and icon-filename image-type)
-               (svg-embed svg icon-filename
-                          image-type nil
-                          :x 0 :y icon-y :width image-width :height image-height))
-             ;; Top text line
-             (svg--append svg (let ((text-node (dom-node 'text
-                                                         `((x . ,(+ image-width 10))
-                                                           (y . ,icon-text-y)))))
-                                ;; Agent name
-                                (dom-append-child text-node
-                                                  (dom-node 'tspan
-                                                            `((fill . ,(face-attribute 'font-lock-variable-name-face :foreground)))
-                                                            (concat (map-nested-elt state '(:agent-config :buffer-name)) " Agent")))
-                                ;; Model name (optional)
-                                (when model-name
-                                  ;; Add separator arrow
-                                  (dom-append-child text-node
-                                                    (dom-node 'tspan
-                                                              `((fill . ,(face-attribute 'default :foreground))
-                                                                (dx . "8"))
-                                                              "➤"))
-                                  ;; Add model name
-                                  (dom-append-child text-node
-                                                    (dom-node 'tspan
-                                                              `((fill . ,(face-attribute 'font-lock-negation-char-face :foreground))
-                                                                (dx . "8"))
-                                                              model-name)))
-                                ;; Session mode (optional)
-                                (when-let ((mode-id (map-nested-elt state '(:session :mode-id))))
-                                  ;; Add separator arrow
-                                  (dom-append-child text-node
-                                                    (dom-node 'tspan
-                                                              `((fill . ,(face-attribute 'default :foreground))
-                                                                (dx . "8"))
-                                                              "➤"))
-                                  ;; Add session mode text
-                                  (dom-append-child text-node
-                                                    (dom-node 'tspan
-                                                              `((fill . ,(or (face-attribute 'font-lock-type-face :foreground nil t)
-                                                                             "#6699cc"))
-                                                                (dx . "8"))
-                                                              mode-name)))
-                                (when-let ((status-frame (agent-shell--status-frame)))
-                                  (dom-append-child text-node
-                                                    (dom-node 'tspan
-                                                              `((fill . ,(face-attribute 'default :foreground))
-                                                                (dx . "8"))
-                                                              status-frame)))
-                                text-node))
-             ;; Bottom text line
-             (svg-text svg (string-remove-suffix "/" (abbreviate-file-name default-directory))
-                       :x (+ image-width 10) :y (+ icon-text-y text-height)
-                       :fill (face-attribute 'font-lock-string-face :foreground))
-             ;; Bindings row (last row if bindings or qualifier present)
-             (when (or bindings qualifier)
-               (svg--append svg (let ((text-node (dom-node 'text
-                                                           `((x . 0)
-                                                             (y . ,bindings-y))))
-                                      (first t))
-                                  ;; Add qualifier if present
-                                  (when qualifier
-                                    (dom-append-child text-node
-                                                      (dom-node 'tspan
-                                                                `((fill . ,(face-attribute 'default :foreground)))
-                                                                qualifier))
-                                    (setq first nil))
-                                  (dolist (binding bindings)
-                                    (when (map-elt binding :description)
-                                      ;; Add key (XML-escape angle brackets)
-                                      (dom-append-child text-node
-                                                        (dom-node 'tspan
-                                                                  `((fill . ,(face-attribute 'help-key-binding :foreground))
-                                                                    ,@(unless first '((dx . "8"))))
-                                                                  (replace-regexp-in-string
-                                                                   "<" "&lt;"
-                                                                   (replace-regexp-in-string
-                                                                    ">" "&gt;"
-                                                                    (map-elt binding :key)))))
-                                      (setq first nil)
-                                      ;; Add space and description
-                                      (dom-append-child text-node
-                                                        (dom-node 'tspan
-                                                                  `((fill . ,(face-attribute 'default :foreground))
-                                                                    (dx . "8"))
-                                                                  (map-elt binding :description)))))
-                                  text-node)))
-             (format " %s" (with-temp-buffer
-                             (svg-insert-image svg)
-                             (buffer-string))))
-         text-header))
       (_ text-header))))
 
 (defun agent-shell--image-type-to-mime (filename)
@@ -2144,83 +2000,8 @@ Returns a MIME type like \"image/png\" or \"image/jpeg\"."
   "Update header and mode line based on `agent-shell-header-style'."
   (unless (derived-mode-p 'agent-shell-mode)
     (error "Not in a shell"))
-  (cond
-   ((eq agent-shell-header-style 'graphical)
-    (setq header-line-format (agent-shell--make-header (agent-shell--state))))
-   ((memq agent-shell-header-style '(text none nil))
-    (setq header-line-format (agent-shell--make-header (agent-shell--state)))
-    (force-mode-line-update))))
-
-	(defun agent-shell--fetch-agent-icon (icon-name)
-  "Download icon with ICON-NAME from GitHub, only if it exists, and save as binary.
-
-Names can be found at https://github.com/lobehub/lobe-icons/tree/master/packages/static-png
-
-Icon names starting with https:// are downloaded directly from that location."
-  (when icon-name
-    (let* ((mode (if (eq (frame-parameter nil 'background-mode) 'dark) "dark" "light"))
-           (is-url (string-prefix-p "https://" (downcase icon-name)))
-           (url (if is-url
-                    icon-name
-                  (concat "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/"
-                          mode "/" icon-name)))
-           (filename (if is-url
-	                         ;; For URLs, sanitize to create readable filename
-	                         ;; e.g., "https://example.com/favicon.svg" -> "example.com-favicon.svg"
-	                         (replace-regexp-in-string
-	                          "[/:]" "-"
-	                          (replace-regexp-in-string
-	                           "^https?://" ""
-                           url))
-                       ;; For lobe-icons names, use the original filename
-                       (file-name-nondirectory url)))
-           (cache-dir (file-name-concat (temporary-file-directory) "agent-shell" mode))
-           (cache-path (expand-file-name filename cache-dir)))
-      (unless (file-exists-p cache-path)
-        (make-directory cache-dir t)
-        (let ((buffer (url-retrieve-synchronously url t t 5.0)))
-          (when buffer
-            (with-current-buffer buffer
-              (goto-char (point-min))
-              (if (re-search-forward "^HTTP/[0-9.]+ 200" nil t)
-                  (progn
-                    (re-search-forward "\r?\n\r?\n")
-                    (let ((coding-system-for-write 'no-conversion))
-                      (write-region (point) (point-max) cache-path)))
-                (message "Icon fetch failed: %s" url)))
-            (kill-buffer buffer))))
-      (when (file-exists-p cache-path)
-        cache-path))))
-
-(defun agent-shell--make-agent-fallback-icon (icon-name width)
-  "Create SVG icon with first character of ICON-NAME and WIDTH.
-Return file path of the generated SVG."
-  (when (and icon-name (not (string-empty-p icon-name)))
-    (let* ((icon-text (char-to-string (string-to-char icon-name)))
-           (mode (if (eq (frame-parameter nil 'background-mode) 'dark) "dark" "light"))
-           (filename (format "%s-%s.svg" icon-name width))
-           (cache-dir (file-name-concat (temporary-file-directory) "agent-shell" mode))
-           (cache-path (expand-file-name filename cache-dir))
-           (font-size (* 0.7 width))
-           (x (/ width 2))
-           (y (/ width 2)))
-      (unless (file-exists-p cache-path)
-        (make-directory cache-dir t)
-        (let ((svg (svg-create width width :stroke "white" :fill "black")))
-          (svg-text svg icon-text
-                    :x x :y y
-                    :text-anchor "middle"
-                    :dominant-baseline "central"
-                    :font-weight "bold"
-                    :font-size font-size
-                    ;; :font-family "Monaco, Courier New, Courier, monospace"
-                    :font-family (face-attribute 'default :family)
-                    :fill (face-attribute 'default :foreground))
-          (with-temp-buffer
-            (let ((standard-output (current-buffer)))
-              (svg-print svg))
-            (write-region (point-min) (point-max) cache-path))))
-      cache-path)))
+  (setq header-line-format (agent-shell--make-header (agent-shell--state)))
+  (force-mode-line-update))
 
 (defun agent-shell-view-traffic ()
   "View agent shell traffic buffer."
@@ -2250,29 +2031,6 @@ Return file path of the generated SVG."
                (concat (make-string n ?\s) line))
              (split-string str "\n")
              "\n"))
-
-(defun agent-shell--interpolate-gradient (colors progress)
-  "Interpolate between gradient COLORS based on PROGRESS (0.0 to 1.0)."
-  (let* ((segments (1- (length colors)))
-         (segment-size (/ 1.0 segments))
-         (segment (min (floor (/ progress segment-size)) (1- segments)))
-         (local-progress (/ (- progress (* segment segment-size)) segment-size))
-         (from-color (nth segment colors))
-         (to-color (nth (1+ segment) colors)))
-    (agent-shell--mix-colors from-color to-color local-progress)))
-
-(defun agent-shell--mix-colors (color1 color2 ratio)
-  "Mix two hex colors by RATIO (0.0 = COLOR1, 1.0 = COLOR2)."
-  (let* ((r1 (string-to-number (substring color1 1 3) 16))
-         (g1 (string-to-number (substring color1 3 5) 16))
-         (b1 (string-to-number (substring color1 5 7) 16))
-         (r2 (string-to-number (substring color2 1 3) 16))
-         (g2 (string-to-number (substring color2 3 5) 16))
-         (b2 (string-to-number (substring color2 5 7) 16))
-         (r (round (+ (* r1 (- 1 ratio)) (* r2 ratio))))
-         (g (round (+ (* g1 (- 1 ratio)) (* g2 ratio))))
-         (b (round (+ (* b1 (- 1 ratio)) (* b2 ratio)))))
-    (format "#%02x%02x%02x" r g b)))
 
 (cl-defun agent-shell--make-missing-executable-error (&key executable install-instructions)
   "Create error message for missing EXECUTABLE.

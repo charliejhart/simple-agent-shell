@@ -219,16 +219,14 @@ Optionally set its PROMPT and RESPONSE."
     (erase-buffer)
     (when-let ((shell-buffer (agent-shell--shell-buffer)))
       (with-current-buffer shell-buffer
-        (unless (eq agent-shell-header-style 'graphical)
-          ;; Insert read-only newline at the point-min
-          ;; purely for display/layout purpose. This
-          ;; is only needed for non-graphical header.
-          (with-current-buffer viewport-buffer
-            (insert (propertize "\n"
-                                'read-only t
-                                'cursor-intangible t
-                                'front-sticky '(read-only cursor-intangible)
-                                'rear-nonsticky '(read-only cursor-intangible)))))))
+        ;; Insert read-only newline at the point-min
+        ;; purely for display/layout purpose.
+        (with-current-buffer viewport-buffer
+          (insert (propertize "\n"
+                              'read-only t
+                              'cursor-intangible t
+                              'front-sticky '(read-only cursor-intangible)
+                              'rear-nonsticky '(read-only cursor-intangible)))))))
     (when prompt
       (insert
        (if (derived-mode-p 'agent-shell-viewport-view-mode)
@@ -624,15 +622,9 @@ Automatically determines qualifier and bindings based on current major mode."
                            (:description . "interrupt")))))))))
     (when-let* ((shell-buffer (agent-shell--shell-buffer))
                 (header (with-current-buffer shell-buffer
-                          (cond
-                           ((eq agent-shell-header-style 'graphical)
-                            (agent-shell--make-header (agent-shell--state)
-                                                      :qualifier qualifier
-                                                      :bindings bindings))
-                           ((memq agent-shell-header-style '(text none nil))
-                            (agent-shell--make-header (agent-shell--state)
-                                                      :qualifier qualifier
-                                                      :bindings bindings))))))
+                          (agent-shell--make-header (agent-shell--state)
+                                                    :qualifier qualifier
+                                                    :bindings bindings))))
       (setq-local header-line-format header))))
 
 (defvar-local agent-shell-viewport--clean-up t)
