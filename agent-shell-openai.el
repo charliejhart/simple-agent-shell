@@ -116,7 +116,6 @@ Returns an agent configuration alist using `agent-shell-make-agent-config'."
    :shell-prompt "Codex> "
    :shell-prompt-regexp "Codex> "
    :welcome-function #'shell-maker-welcome-message
-   :icon-name "openai.png"
    :needs-authentication t
    :authenticate-request-maker (lambda ()
                                  (cond ((map-elt agent-shell-openai-authentication :api-key)

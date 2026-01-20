@@ -121,7 +121,6 @@ Returns an agent configuration alist using `agent-shell-make-agent-config'."
    :buffer-name "Claude Code"
    :shell-prompt "Claude Code> "
    :shell-prompt-regexp "Claude Code> "
-   :icon-name "anthropic.png"
    :welcome-function #'shell-maker-welcome-message
    :client-maker (lambda (buffer)
                    (agent-shell-anthropic-make-claude-client :buffer buffer))

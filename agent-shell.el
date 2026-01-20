@@ -229,7 +229,6 @@ Assume screenshot file path will be appended to this list."
                                               authenticate-request-maker
                                               default-model-id
                                               default-session-mode-id
-                                              icon-name
                                               install-instructions)
   "Create an agent configuration alist.
 
@@ -245,7 +244,6 @@ Keyword arguments:
 - AUTHENTICATE-REQUEST-MAKER: Function to create authentication requests
 - DEFAULT-MODEL-ID: Default model ID (function returning value).
 - DEFAULT-SESSION-MODE-ID: Default session mode ID (function returning value).
-- ICON-NAME: Name of the icon to use
 - INSTALL-INSTRUCTIONS: Instructions to show when executable is not found
 
 Returns an alist with all specified values."
@@ -260,18 +258,11 @@ Returns an alist with all specified values."
     (:authenticate-request-maker . ,authenticate-request-maker) ;; function
     (:default-model-id . ,default-model-id)                     ;; function
     (:default-session-mode-id . ,default-session-mode-id)       ;; function
-    (:icon-name . ,icon-name)
     (:install-instructions . ,install-instructions)))
 
-(defun agent-shell--make-default-agent-configs ()
-  "Create a list of default agent configs.
-
-This fork ships built-in configs for Claude Code and Codex."
-  (list (agent-shell-anthropic-make-claude-code-config)
-        (agent-shell-openai-make-codex-config)))
-
 (defcustom agent-shell-agent-configs
-  (agent-shell--make-default-agent-configs)
+  (list (agent-shell-anthropic-make-claude-code-config)
+        (agent-shell-openai-make-codex-config))
   "The list of known agent configurations.
 
 See `agent-shell-*-make-*-config' for details."
