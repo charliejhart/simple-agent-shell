@@ -3,8 +3,6 @@
 
 [[https://melpa.org/#/agent-shell][file:https://melpa.org/packages/agent-shell-badge.svg]]
 
-[[file:agent-shell.png]]
-
 * agent-shell
 
 A native Emacs shell to interact with LLM agents powered by ACP ([[https://agentclientprotocol.com][Agent Client Protocol]]).
