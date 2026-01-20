@@ -1,70 +1,50 @@
-#+TITLE: Emacs Agent Shell
-#+AUTHOR: Álvaro Ramírez
+#+TITLE: agent-shell
+#+OPTIONS: toc:nil
 
 [[https://melpa.org/#/agent-shell][file:https://melpa.org/packages/agent-shell-badge.svg]]
 
-* agent-shell
+* Overview
 
-A native Emacs shell to interact with LLM agents powered by ACP ([[https://agentclientprotocol.com][Agent Client Protocol]]).
+=agent-shell= is a native Emacs =comint= shell for interacting with [[https://agentclientprotocol.com][ACP]] (Agent Client Protocol) agents.
 
-With this fork, you can chat with Claude Code and Codex (ACP-driven agents).
+This fork ships built-in configurations for:
+- Anthropic Claude Code (=claude-code-acp=)
+- OpenAI Codex (=codex-acp=)
 
-#+HTML: <a href="https://www.youtube.com/watch?v=R2Ucr3amgGg"><img src="https://img.youtube.com/vi/R2Ucr3amgGg/hqdefault.jpg" alt="agent-shell demo" width="70%"/></a>
+* Requirements
 
-Here's a [[https://www.youtube.com/watch?v=R2Ucr3amgGg][YouTube video]] showcasing some =agent-shell= features.
+- Emacs 29.1+
+- MELPA packages: =agent-shell= (installs =acp= and =shell-maker=)
+- External agent executables available on =PATH=:
+  - =claude-code-acp=
+  - =codex-acp=
 
-* News
+* External dependencies
 
-- [[https://xenodium.com/agent-shell-0-25-updates][agent-shell 0.25 updates]].
-- [[https://xenodium.com/agent-shell-016-improvements-melpa][agent-shell 0.17 improvements + MELPA]].
-- [[https://xenodium.com/agent-shell-0-5-improvements][agent-shell 0.5 improvements]].
-- [[https://xenodium.com/introducing-agent-shell][Introducing Emacs agent-shell (powered by ACP)]].
-- [[https://xenodium.com/introducing-acpel][Introducing acp.el]].
+** Claude Code (=claude-code-acp=)
 
-* Related projects
+Follow [[https://github.com/zed-industries/claude-code-acp][zed-industries/claude-code-acp]].
 
-- [[https://github.com/xenodium/acp.el][acp.el]]: An ACP (Agent Client Protocol) implementation in Emacs lisp.
-- [[https://github.com/jethrokuan/agent-shell-manager][agent-shell-manager]]: Tabulated view and management of =agent-shell= buffers.
-- [[https://github.com/cmacrae/agent-shell-sidebar][agent-shell-sidebar]]: A sidebar add-on for =agent-shell=.
-- [[https://github.com/nineluj/agent-review][agent-review]]: Code review interface for =agent-shell=.
-- [[https://github.com/ultronozm/agent-shell-attention.el][agent-shell-attention.el]]: Mode-line attention tracker for =agent-shell=.
-
-* Setup
-
-** External dependencies
-
-*** Claude Code
-
-For Anthropic's Claude Code, follow [[https://github.com/zed-industries/claude-code-acp][Zed's claude-code-acp instructions]], typically something like:
+Typically:
 
 #+begin_src bash
 npm install -g @zed-industries/claude-code-acp
 #+end_src
 
-*Note:* The =-g= flag is required to install the binary globally so it's available in your PATH. After installation, verify it's available by running =which claude-code-acp= in your terminal.
+** Codex (=codex-acp=)
 
-*** Codex
+Follow [[https://github.com/zed-industries/codex-acp][zed-industries/codex-acp]] and ensure =codex-acp= is on =PATH=.
 
-For OpenAI's Codex, install [[https://github.com/zed-industries/codex-acp][zed/codex-acp]] and ensure the `codex-acp` executable is in PATH.
+* Installation
 
-** Installation
-
-=agent-shell= is powered by built-in =comint-shell=, via [[https://github.com/xenodium/shell-maker][shell-maker]], available on [[https://melpa.org/#/shell-maker][MELPA]].
-
-Both [[https://melpa.org/#/agent-shell][agent-shell]] and its dependency [[https://melpa.org/#/acp][acp.el]] are now available on MELPA.
-
-You can install via:
+** MELPA (=use-package=)
 
 #+begin_src emacs-lisp
-  (use-package agent-shell
-    :ensure t)
+(use-package agent-shell
+  :ensure t)
 #+end_src
 
-This will automatically install the required dependencies ([[https://melpa.org/#/acp][acp.el]] and [[https://melpa.org/#/shell-maker][shell-maker]]).
-
-*** Doom Emacs
-
-If you are using Doom Emacs and would like to use the =package!= macro:
+** Doom Emacs (=package!=)
 
 #+begin_src emacs-lisp
 (package! shell-maker)
@@ -72,489 +52,103 @@ If you are using Doom Emacs and would like to use the =package!= macro:
 (package! agent-shell)
 #+end_src
 
-Run =doom sync= and restart.
+* Configuration
 
-Include =require= before configuration:
+** Anthropic authentication (Claude Code)
 
-#+begin_src emacs-lisp
-(require 'acp)
-(require 'agent-shell)
-;; rest of config...
-#+end_src
-
-** Configuration
-
-Configure authentication for the agent providers you want to use.
-
-*** Environment variables
-
-Pass environment variables to the spawned agent process by customizing the `agent-shell-*-environment` variable with `agent-shell-make-environment-variables`. The helper accepts key/value pairs and exports them when the agent starts.
-
-#+begin_src emacs-lisp
-(setq agent-shell-anthropic-claude-environment
-      (agent-shell-make-environment-variables
-       "ANTHROPIC_API_KEY" (auth-source-pass-get "secret" "anthropic-api-key")
-       "HTTPS_PROXY" "http://proxy.example.com:8080"))
-#+end_src
-
-**** Inheriting environment variables
-
-By default, the agent process starts with a minimal environment. To inherit environment variables from the parent Emacs process, use the `:inherit-env t` parameter in `agent-shell-make-environment-variables`:
-
-#+begin_src emacs-lisp
-  (setenv "ANTHROPIC_API_KEY" (auth-source-pass-get "secret" "anthropic-api-key"))
-
-  (setq agent-shell-anthropic-claude-environment
-        (agent-shell-make-environment-variables :inherit-env t))
-#+end_src
-
-This ensures that environment variables like `PATH`, `HOME`, and others from your Emacs session are available to the agent process, while still allowing you to override or add specific variables.
-
-**** Loading environment variables from files
-
-You can load environment variables from .env files using the `:load-env` parameter. This supports both single and multiple files:
-
-#+begin_src emacs-lisp
-  ;; Load from a single .env file
-  (setq agent-shell-anthropic-claude-environment
-        (agent-shell-make-environment-variables
-         :load-env "~/.env"
-         "CUSTOM_VAR" "custom_value"))
-
-  ;; Load from multiple .env files
-  (setq agent-shell-anthropic-claude-environment
-        (agent-shell-make-environment-variables
-         :load-env '("~/.env" ".env.local")
-         :inherit-env t))
-#+end_src
-
-The .env files should contain variables in the format `KEY=value`, with one variable per line. Comments (lines starting with `#`) and empty lines are ignored.
-
-*** Anthropic Claude
-
-For login-based authentication (default):
+Login-based auth (default):
 
 #+begin_src emacs-lisp
 (setq agent-shell-anthropic-authentication
       (agent-shell-anthropic-make-authentication :login t))
 #+end_src
 
-For API key authentication:
+API key auth:
 
 #+begin_src emacs-lisp
-;; With string
 (setq agent-shell-anthropic-authentication
-      (agent-shell-anthropic-make-authentication :api-key "your-anthropic-api-key-here"))
-
-;; With function
-(setq agent-shell-anthropic-authentication
-      (agent-shell-anthropic-make-authentication
-       :api-key (lambda () (auth-source-pass-get "secret" "anthropic-api-key"))))
+      (agent-shell-anthropic-make-authentication :api-key "your-key"))
 #+end_src
 
-For alternative Anthropic-compatible API endpoints, configure via environment variables:
+** OpenAI authentication (Codex)
 
-#+begin_src emacs-lisp
-  (setq agent-shell-anthropic-claude-environment
-        (agent-shell-make-environment-variables
-         "ANTHROPIC_BASE_URL" "https://api.moonshot.cn/anthropic"
-         "ANTHROPIC_MODEL" "kimi-k2-turbo-preview"
-         "ANTHROPIC_SMALL_FAST_MODEL" "kimi-k2-turbo-preview"))
-#+end_src
-
-*** OpenAI Codex
-
-For login-based authentication (default):
+Login-based auth (default):
 
 #+begin_src emacs-lisp
 (setq agent-shell-openai-authentication
       (agent-shell-openai-make-authentication :login t))
 #+end_src
 
-For API key authentication:
+API key auth:
 
 #+begin_src emacs-lisp
-;; With string
 (setq agent-shell-openai-authentication
-      (agent-shell-openai-make-authentication :api-key "your-openai-api-key-here"))
+      (agent-shell-openai-make-authentication :api-key "your-key"))
+#+end_src
 
-;; With function
+Codex API key auth:
+
+#+begin_src emacs-lisp
 (setq agent-shell-openai-authentication
-      (agent-shell-openai-make-authentication
-       :api-key (lambda () (auth-source-pass-get "secret" "openai-api-key"))))
+      (agent-shell-openai-make-authentication :codex-api-key "your-codex-key"))
 #+end_src
 
-*** Customizing Available Agents
+** Agent environment variables
 
-By default, this fork includes configurations for Claude Code and Codex. You can customize which agents are available through the =agent-shell-agent-configs= variable.
+Pass environment variables to the spawned agent process by customizing:
+- =agent-shell-anthropic-claude-environment=
+- =agent-shell-openai-codex-environment=
 
-** Usage
-
-*** Quick Start
-
-=M-x agent-shell= - Start or reuse any of the known agents.
-
-You can select and start any of the known agent shells (see =agent-shell-agent-configs=) via the =agent-shell= interactive command and enables reusing existing shells when available. With a prefix argument (=C-u M-x agent-shell=), it forces starting a new shell session, thus instantiating multiple agent shells.
-
-*** Specific Agent Commands
-
-Start a specific agent shell session directly:
-
-- =M-x agent-shell-anthropic-start-claude-code= - Start a Claude Code agent session
-- =M-x agent-shell-openai-start-codex= - Start a Codex agent session
-
-*** Setting a default agent for all new shells
-
-You can set a default agent to use for all new shells started via =agent-shell= like so:
+Use =agent-shell-make-environment-variables=:
 
 #+begin_src emacs-lisp
-(setq agent-shell-preferred-agent-config (agent-shell-anthropic-make-claude-code-config))
+(setq agent-shell-openai-codex-environment
+      (agent-shell-make-environment-variables
+       :inherit-env t
+       "HTTPS_PROXY" "http://proxy.example.com:8080"))
 #+end_src
 
-** Keybindings
+** Default agent (optional)
 
-- =C-c C-c= - Interrupt current agent operation
-- =TAB and Shift-TAB= - Navigate interactive elements
-
-*** Evil
-Evil users may want to rebind ~RET~ for inserting a new line in =insert
-mode= and sending the prompt in =normal mode=.
-
-Also, when viewing diffs (before accepting changes) it may be annoying
-having to enter =insert mode= to send keys (~y/n/p/q/etc~). If this is
-your case, you can make these buffers start in Emacs mode (you can
-always go to Evil modes if you need to with ~C-z~).
-#+begin_src emacs-lisp
-  (use-package agent-shell
-    :config
-    ;; Evil state-specific RET behavior: insert mode = newline, normal mode = send
-    (evil-define-key 'insert agent-shell-mode-map (kbd "RET") #'newline)
-    (evil-define-key 'normal agent-shell-mode-map (kbd "RET") #'comint-send-input)
-
-    ;; Configure *agent-shell-diff* buffers to start in Emacs state
-    (add-hook 'diff-mode-hook
-  	    (lambda ()
-  	      (when (string-match-p "\\*agent-shell-diff\\*" (buffer-name))
-  		(evil-emacs-state)))))
-#+end_src
-
-* Customizations
-
-#+BEGIN_SRC emacs-lisp :results table :colnames '("Custom variable" "Description") :exports results
-  (let ((rows))
-    (mapatoms
-     (lambda (symbol)
-       (when (and (string-match "^agent-shell"
-                                (symbol-name symbol))
-                  (custom-variable-p symbol))
-         (push `(,symbol
-                 ,(car
-                   (split-string
-                    (or (documentation-property symbol 'variable-documentation)
-                        (get (indirect-variable symbol)
-                             'variable-documentation)
-                        (get symbol 'variable-documentation)
-                        "")
-                    "\n")))
-               rows))))
-    (sort rows (lambda (a b)
-                 (string< (symbol-name (car a))
-                          (symbol-name (car b))))))
-#+END_SRC
-
-#+RESULTS:
-| Custom variable                               | Description                                                                     |
-|-----------------------------------------------+---------------------------------------------------------------------------------|
-| agent-shell-agent-configs                     | The list of known agent configurations.                                         |
-| agent-shell-anthropic-authentication          | Configuration for Anthropic authentication.                                     |
-| agent-shell-anthropic-claude-command          | Command and parameters for the Anthropic Claude client.                         |
-| agent-shell-anthropic-claude-environment      | Environment variables for the Anthropic Claude client.                          |
-| agent-shell-anthropic-default-model-id        | Default Anthropic model ID.                                                     |
-| agent-shell-anthropic-default-session-mode-id | Default Anthropic session mode ID.                                              |
-| agent-shell-completion-mode-hook              | Hook run after entering or leaving ‘agent-shell-completion-mode’.               |
-| agent-shell-context-sources                   | Sources to consider when determining context.                                   |
-| agent-shell-display-action                    | Display action for agent shell buffers.                                         |
-| agent-shell-embed-file-size-limit             | Maximum file size in bytes for embedding with ContentBlock::Resource.           |
-| agent-shell-file-completion-enabled           | Non-nil automatically enables file completion when starting shells.             |
-| agent-shell-header-style                      | Style for agent shell buffer headers.                                           |
-| agent-shell-highlight-blocks                  | Whether or not to highlight source blocks.                                      |
-| agent-shell-openai-authentication             | Configuration for OpenAI authentication.                                        |
-| agent-shell-openai-codex-command              | Command and parameters for the OpenAI Codex client.                             |
-| agent-shell-openai-codex-environment          | Environment variables for the OpenAI Codex client.                              |
-| agent-shell-path-resolver-function            | Function for resolving remote paths on the local file-system, and vice versa.   |
-| agent-shell-permission-icon                   | Icon displayed when shell commands require permission to execute.               |
-| agent-shell-prefer-viewport-interaction       | Non-nil makes ‘agent-shell’ prefer viewport interaction over shell interaction. |
-| agent-shell-preferred-agent-config            | Default configuration to use for all new shells.                                |
-| agent-shell-screenshot-command                | The program to use for capturing screenshots.                                   |
-| agent-shell-section-functions                 | Abnormal hook run after overlays are applied (experimental).                    |
-| agent-shell-show-welcome-message              | Non-nil to show welcome message.                                                |
-| agent-shell-text-file-capabilities            | Whether agents are initialized with read/write text file capabilities.          |
-| agent-shell-thought-process-expand-by-default | Whether thought process sections should be expanded by default.                 |
-| agent-shell-thought-process-icon              | Icon displayed during the AI’s thought process.                                 |
-| agent-shell-tool-use-expand-by-default        | Whether tool use sections should be expanded by default.                        |
-| agent-shell-transcript-file-path-function     | Function to generate the full transcript file path.                             |
-| agent-shell-ui-mode-hook                      | Hook run after entering or leaving ‘agent-shell-ui-mode’.                       |
-| agent-shell-user-message-expand-by-default    | Whether user message sections should be expanded by default.                    |
-
-* Commands
-#+BEGIN_SRC emacs-lisp :results table :colnames '("Binding" "Command" "Description") :exports results
-  (let ((rows))
-    (mapatoms
-     (lambda (symbol)
-       (when (and (string-match "^agent-shell"
-                                (symbol-name symbol))
-                  (commandp symbol))
-         (push `(,(string-join
-                   (seq-filter
-                    (lambda (symbol)
-                      (not (string-match "menu" symbol)))
-                    (mapcar
-                     (lambda (keys)
-                       (key-description keys))
-                     (or
-                      (where-is-internal
-                       (symbol-function symbol)
-                       comint-mode-map
-                       nil nil (command-remapping 'comint-next-input))
-                      (where-is-internal
-                       symbol agent-shell-mode-map nil nil (command-remapping symbol))
-                      (where-is-internal
-                       (symbol-function symbol)
-                       agent-shell-mode-map nil nil (command-remapping symbol)))))  " or ")
-                 ,(symbol-name symbol)
-                 ,(car
-                   (split-string
-                    (or (documentation symbol t) "")
-                    "\n")))
-               rows))))
-    (sort rows (lambda (a b)
-                 (string< (cadr a) (cadr b)))))
-#+END_SRC
-
-#+RESULTS:
-| Binding         | Command                                                 | Description                                                                   |
-|-----------------+---------------------------------------------------------+-------------------------------------------------------------------------------|
-|                 | agent-shell                                             | Start or reuse an existing agent shell.                                       |
-|                 | agent-shell--display-buffer                             | Toggle agent SHELL-BUFFER display.                                            |
-|                 | agent-shell-anthropic-start-claude-code                 | Start an interactive Claude Code agent shell.                                 |
-|                 | agent-shell-clear-buffer                                | Clear the current shell buffer.                                               |
-|                 | agent-shell-completion-mode                             | Toggle agent shell completion with @ or / prefix.                             |
-| C-<tab>         | agent-shell-cycle-session-mode                          | Cycle through available session modes for the current `agent-shell' session.  |
-|                 | agent-shell-delete-interaction-at-point                 | Delete interaction (request and response) at point.                           |
-|                 | agent-shell-fakes-load-session                          | Load and replay a traffic session from file.                                  |
-|                 | agent-shell-help-menu                                   | Transient menu for `agent-shell' commands.                                    |
-|                 | agent-shell-insert-file                                 | Insert a file into `agent-shell'.                                             |
-|                 | agent-shell-insert-shell-command-output                 | Execute a shell command and insert output as a code block.                    |
-| C-c C-c         | agent-shell-interrupt                                   | Interrupt in-progress request and reject all pending permissions.             |
-|                 | agent-shell-jump-to-latest-permission-button-row        | Jump to the latest permission button row.                                     |
-|                 | agent-shell-mode                                        | Major mode for agent shell.                                                   |
-|                 | agent-shell-new-shell                                   | Start a new agent shell.                                                      |
-| S-<return>      | agent-shell-newline                                     | Insert a newline, and move to left margin of the new line.                    |
-| C-<down> or M-n | agent-shell-next-input                                  | Cycle forwards through input history.                                         |
-| n or TAB        | agent-shell-next-item                                   | Go to next item.                                                              |
-|                 | agent-shell-next-permission-button                      | Jump to the next button.                                                      |
-|                 | agent-shell-open-transcript                             | Open the transcript file for the current `agent-shell' buffer.                |
-|                 | agent-shell-openai-start-codex                          | Start an interactive Codex agent shell.                                       |
-| C-c C-o         | agent-shell-other-buffer                                | Switch to other associated buffer (viewport vs shell).                        |
-| C-<up> or M-p   | agent-shell-previous-input                              | Cycle backwards through input history, saving input.                          |
-| p or <backtab>  | agent-shell-previous-item                               | Go to previous item.                                                          |
-|                 | agent-shell-previous-permission-button                  | Jump to the previous button.                                                  |
-|                 | agent-shell-prompt-compose                              | Compose an `agent-shell' prompt in a dedicated buffer.                        |
-|                 | agent-shell-queue-request                               | Queue or immediately send a request depending on shell busy state.            |
-|                 | agent-shell-remove-pending-request                      | Remove all pending requests or a specific request by REMOVE-INDEX.            |
-| C-x x r         | agent-shell-rename-buffer                               | Rename current shell buffer.                                                  |
-|                 | agent-shell-reset-logs                                  | Reset all log buffers.                                                        |
-|                 | agent-shell-resume-pending-requests                     | Resume processing pending requests in the queue.                              |
-|                 | agent-shell-resume-session                              | Resume a previous session in the current shell.                               |
-|                 | agent-shell-run-all-tests                               | Run all agent-shell tests in batch mode.                                      |
-| M-r             | agent-shell-search-history                              | Search previous input history.                                                |
-|                 | agent-shell-send-current-file                           | Insert a file into `agent-shell'.                                             |
-|                 | agent-shell-send-dwim                                   | Send region or error at point to last accessed shell buffer in project.       |
-|                 | agent-shell-send-file                                   | Insert a file into `agent-shell'.                                             |
-|                 | agent-shell-send-other-file                             | Prompt to send a file into `agent-shell'.                                     |
-|                 | agent-shell-send-region                                 | Send region to last accessed shell buffer in project.                         |
-|                 | agent-shell-send-screenshot                             | Capture a screenshot and insert it into `agent-shell'.                        |
-| C-c RET         | agent-shell-set-session-mode                            | Set session mode (if any available).                                          |
-| C-c C-v         | agent-shell-set-session-model                           | Set session model.                                                            |
-| RET             | agent-shell-submit                                      | Submit current input.                                                         |
-|                 | agent-shell-toggle                                      | Toggle agent shell display.                                                   |
-|                 | agent-shell-toggle-logging                              | Toggle logging.                                                               |
-|                 | agent-shell-ui-backward-block                           | Jump to the previous block.                                                   |
-|                 | agent-shell-ui-forward-block                            | Jump to the next block.                                                       |
-|                 | agent-shell-ui-mode                                     | Minor mode for SUI block navigation.                                          |
-|                 | agent-shell-ui-toggle-fragment-at-point                 | Toggle visibility of fragment body at point.                                  |
-|                 | agent-shell-version                                     | Show `agent-shell' mode version.                                              |
-|                 | agent-shell-view-acp-logs                               | View agent shell ACP logs buffer.                                             |
-|                 | agent-shell-view-traffic                                | View agent shell traffic buffer.                                              |
-|                 | agent-shell-viewport-compose-cancel                     | Cancel prompt composition.                                                    |
-|                 | agent-shell-viewport-compose-send                       | Send the viewport composed prompt to the agent shell.                         |
-|                 | agent-shell-viewport-compose-send-and-kill              | Send the viewport composed prompt to the agent shell and kill compose buffer. |
-|                 | agent-shell-viewport-compose-send-and-wait-for-response | Send the viewport composed prompt and display response in viewport.           |
-|                 | agent-shell-viewport-cycle-session-mode                 | Cycle through available session modes.                                        |
-|                 | agent-shell-viewport-edit-mode                          | Major mode for composing agent shell prompts.                                 |
-|                 | agent-shell-viewport-interrupt                          | Interrupt active agent shell request.                                         |
-|                 | agent-shell-viewport-next-item                          | Go to next item.                                                              |
-|                 | agent-shell-viewport-next-page                          | Show next interaction (request / response).                                   |
-|                 | agent-shell-viewport-previous-item                      | Go to previous item.                                                          |
-|                 | agent-shell-viewport-previous-page                      | Show previous interaction (request / response).                               |
-|                 | agent-shell-viewport-refresh                            | Refresh viewport buffer content with current item from shell.                 |
-|                 | agent-shell-viewport-reply                              | Reply as a follow-up and compose another prompt/query.                        |
-|                 | agent-shell-viewport-set-session-mode                   | Set session mode.                                                             |
-|                 | agent-shell-viewport-set-session-model                  | Set session model.                                                            |
-|                 | agent-shell-viewport-view-last                          | Display the last request/response interaction.                                |
-|                 | agent-shell-viewport-view-mode                          | Major mode for viewing agent shell prompts (read-only).                       |
-* Issues
-** Can I use other ACP agents?
-
-If the agent supports ACP ([[https://agentclientprotocol.com][Agent Client Protocol]]), it can often be used by adding an entry to =agent-shell-agent-configs=. This fork only ships built-in configurations for Claude Code (via [[https://github.com/zed-industries/claude-code-acp][claude-code-acp]]) and Codex (via [[https://github.com/zed-industries/codex-acp][codex-acp]]).
-
-Agents without ACP support are out of scope for integrating with =agent-shell=. Having said that, if you do build an ACP layer like =claude-code-acp=, then =agent-shell= can work with it.
-
-** =agent-shell= not behaving as expected?
-
-Could be the agent itself missing an [[https://agentclientprotocol.com][Agent Client Protocol]] feature, =agent-shell= missing the feature, or both :) So which one is it? It's hard to tell unless we look at [[https://agentclientprotocol.com][Agent Client Protocol]] traffic between the two.
-
-** How do I view/get [[https://agentclientprotocol.com][Agent Client Protocol]] traffic?
-
-1. =M-x agent-shell-toggle-logging= (make sure logging is ON).
-2. Reproduce the issue
-3. =M-x agent-shell-view-traffic=
-
-Browse through traffic and see if you can spot the issue. For example, if you see a request sent by the agent asking for user permission, but =agent-shell= isn't surfacing this permission, it looks like perhaps =agent-shell= is missing a feature.
-
-For example, here's what a [[https://agentclientprotocol.com/protocol/schema#session%2Frequest-permission][session/request_permission]] request would look like from the traffic viewer.
-
-Sometimes including a traffic screenshot in an issue is enough. Other times including the full traffic is needed. From the traffic viewer, you can =M-x acp-traffic-save-to= to save as =.traffic=.
-
-** Where should I file bug or feature request?
-
-*** Agent issues or feature requests
-
-If you're able to determine the agent is missing a feature (or a bug is present) in their [[https://agentclientprotocol.com][Agent Client Protocol]] implementation, please file an issue directly with the agent folks. For example:
-
-- [[https://github.com/zed-industries/claude-code-acp][claude-code-acp]]: For Claude Code.
-- [[https://github.com/zed-industries/codex-acp][codex-acp]]: For Codex.
-
-*** =agent-shell= issues or feature requests
-
-Alternatively, if you noticed =agent-shell= is missing a feature (or has a bug), please [[https://github.com/xenodium/agent-shell/issues][file an agent-shell issue]].
-
-*** Not sure where to file an issue?
-
-File [[https://github.com/xenodium/agent-shell/issues][in agent-shell]], but please try to provide details, so I can determine whether =agent-shell= or the agent itself needs work. Traffic data would be very useful here. Provide a screenshot or a .traffic file if you think it'll help. See [[https://github.com/xenodium/agent-shell?tab=readme-ov-file#how-do-i-viewget-agent-client-protocol-traffic][how to get ACP traffic]].
-
-* Contributing
-
-** Before Contributing
-
-Before implementing new features, please *file a feature request first* to discuss the proposal. This helps ensure alignment with the project's direction and prevents unnecessary work.
-
-As the maintainer, I must be mindful of all features I accept since I inherit the code to maintain it. Some features may be better suited as separate packages (like [[https://github.com/cmacrae/agent-shell-sidebar][agent-shell-sidebar]]).
-
-I'll gladly promote your package wherever possible.
-
-** Style (or personal preference TBH)
-
-There are lots of ways to accomplish things in elisp. While the following are merely personal preferences, as maintainer, it really simplifies things for me to try to limit the number of ways to accomplish things.
-
-*** Maps (use alists)
-
-This project relies on [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Association-Lists.html][alists]] for much of its functionality. Sure, we can also use plists, hashtables, etc.
-
-Unless we have a strong argument to use something else, please stick with =alists= (and =:= keywords).
+To avoid being prompted by =M-x agent-shell=:
 
 #+begin_src emacs-lisp
-  '((:species . "Cat")
-    (:name . "Whiskers")
-    (:age . 4)
-    (:color . "Gray")
-    (:favorite-toy . "Feather Wand"))
+(setq agent-shell-preferred-agent-config
+      (agent-shell-anthropic-make-claude-code-config))
 #+end_src
 
-*** seq.el
+** Text-file capabilities (optional)
 
-Accessing and working with lists? Please prefer =seq.el=, unless we have a strong argument to use an alternative.
+By default, agents are initialized with read/write text file capabilities.
+To disable:
 
-#+begin_src emacs-lisp :lexical no
-  (setq animals
-        (list
-         '((:species . "Cat")
-           (:name . "Whiskers")
-           (:age . 4)
-           (:color . "Gray"))
-         '((:species . "Dog")
-           (:name . "Buddy")
-           (:age . 6)
-           (:color . "Brown"))))
-
-  (seq-first animals)
+#+begin_src emacs-lisp
+(setq agent-shell-text-file-capabilities nil)
 #+end_src
 
-*** map.el
+* Usage
 
-Accessing and working with =alists=? Please prefer =map.el= unless we have a strong argument to use an alternative.
+- =M-x agent-shell=: start or reuse an agent shell (prompts for agent).
+- =C-u M-x agent-shell=: start a new session even if one exists.
+- =M-x agent-shell-anthropic-start-claude-code=: start Claude Code.
+- =M-x agent-shell-openai-start-codex=: start Codex.
+- Keybindings: =C-c C-c= interrupt, =TAB= / =S-TAB= navigate UI elements.
 
-#+begin_src emacs-lisp :lexical no
-  (setq animal (seq-first animals))
-  (map-elt animal :species)
+** File mentions
+
+In prompts, use =@path/to/file= to attach file content (or a file link) to the request.
+
+Enable inline completion after typing =@= and =/=:
+
+#+begin_src emacs-lisp
+(setq agent-shell-file-completion-enabled t)
 #+end_src
 
-*** cl-lib (limited to =cl-defun=)
+* Troubleshooting
 
-While I'm a fan of =cl-defun=, please limit =cl= usage to =cl-defun= if possible. Nothing against =cl-lib=. I'm just limiting the surface and number of idioms I need to keep in my head to maintain the codebase. Often, =seq.el= and =map.el= can do the job just fine.
+- If the agent fails to start, verify the executable is on =PATH= (=which claude-code-acp= / =which codex-acp=).
+- For protocol debugging: =M-x agent-shell-toggle-logging= then =M-x agent-shell-view-traffic=.
 
-=cl-defun=, on the other hand, please do! I'm a fan of named parameters (yay for self-documenting), so use =&key= if possible.
+* License
 
-#+begin_src emacs-lisp :lexical no
-  (cl-defun describe (&key animal)
-    "Describe an ANIMAL, which is an alist of properties like :species, :name, :age, :color."
-    (message "This is a %d-year-old %s %s named %s."
-             (map-elt animal :age 0)
-             (map-elt animal :color "Unknown Color")
-             (map-elt animal :species "Unknown Species")
-             (map-elt animal :name "Unnamed")))
-
-  (describe :animal '((:species . "Cat")
-                      (:name . "Whiskers")
-                      (:age . 4)
-                      (:color . "Gray")))
-#+end_src
-
-*** Code/feature consistency
-
-Please try to look for a similar feature in the code base and replicate an existing pattern usage if possible.
-
-*** Code Checks
-
-Before submitting a PR, please run:
-
-- =M-x checkdoc= - Ensures documentation consistency
-- =M-x byte-compile-file= - Identifies compilation warnings
-
-*** Tests
-
-I'm aware, we're a bit light on tests, but we started adding some tests. If adding a new feature, please try to add tests.
-
-Tests live under the tests directory:
-
-#+begin_src bash
-  ls tests/*tests.el
-#+end_src
-
-#+RESULTS:
-| tests/agent-shell-anthropic-tests.el |
-| tests/agent-shell-tests.el           |
-
-*** Running tests
-
-Opening any file under the =tests= directory will load the =agent-shell-run-all-tests= command.
-
-Run tests with =M-x agent-shell-run-all-tests=.
-
-* Contributors
-
-#+HTML: <a href="https://github.com/xenodium/agent-shell/graphs/contributors">
-#+HTML:   <img src="https://contrib.rocks/image?repo=xenodium/agent-shell" />
-#+HTML: </a>
-
-Made with [[https://contrib.rocks][contrib.rocks]].
+See =LICENSE=.
