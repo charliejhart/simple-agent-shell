@@ -22,22 +22,22 @@
                    '("devcontainer" "exec" "--workspace-folder" "." "claude-code-acp"))))
 
   ;; Test 3, 4 & 5: Function runner with different agent identifiers
-  (let ((agent-shell-container-command-runner
-         (lambda (buffer)
-           (let ((config (agent-shell-get-config buffer)))
-             (pcase (map-elt config :identifier)
-               ('claude-code '("docker" "exec" "claude-dev" "--"))
-               ('gemini-cli '("docker" "exec" "gemini-dev" "--"))
-               (_ '("devcontainer" "exec" ".")))))))
-    (let ((test-cases '(((:identifier . claude-code)
-                         (:command . ("claude-code-acp"))
-                         (:expected-prefix . ("docker" "exec" "claude-dev" "--")))
-                        ((:identifier . gemini-cli)
-                         (:command . ("gemini"))
-                         (:expected-prefix . ("docker" "exec" "gemini-dev" "--")))
-                        ((:identifier . unknown-agent)
-                         (:command . ("some-agent"))
-                         (:expected-prefix . ("devcontainer" "exec" "."))))))
+	  (let ((agent-shell-container-command-runner
+	         (lambda (buffer)
+	           (let ((config (agent-shell-get-config buffer)))
+	             (pcase (map-elt config :identifier)
+	               ('claude-code '("docker" "exec" "claude-dev" "--"))
+	               ('codex '("docker" "exec" "codex-dev" "--"))
+	               (_ '("devcontainer" "exec" ".")))))))
+	    (let ((test-cases '(((:identifier . claude-code)
+	                         (:command . ("claude-code-acp"))
+	                         (:expected-prefix . ("docker" "exec" "claude-dev" "--")))
+	                        ((:identifier . codex)
+	                         (:command . ("codex-acp"))
+	                         (:expected-prefix . ("docker" "exec" "codex-dev" "--")))
+	                        ((:identifier . unknown-agent)
+	                         (:command . ("some-agent"))
+	                         (:expected-prefix . ("devcontainer" "exec" "."))))))
       (seq-doseq (test-case test-cases)
         (let* ((identifier (map-elt test-case :identifier))
                (command (map-elt test-case :command))
@@ -59,5 +59,5 @@
                     '("shell" "-c" "echo test"))
                    '("docker" "exec" "my-container" "shell" "-c" "echo test")))))
 
-(provide 'agent-shell-runner-tests)
-;;; agent-shell-runner-tests.el ends here
+	(provide 'agent-shell-runner-tests)
+	;;; agent-shell-runner-tests.el ends here

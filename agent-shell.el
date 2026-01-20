@@ -1,4 +1,4 @@
-;;; agent-shell.el --- Native agentic integrations for Claude Code, Gemini CLI, etc  -*- lexical-binding: t; -*-
+;;; agent-shell.el --- Native agentic integrations for Claude Code and Codex  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2024 Alvaro Ramirez
 
@@ -27,8 +27,8 @@
 ;; `agent-shell' offers a native `comint' shell experience to
 ;; interact with any agent powered by ACP (Agent Client Protocol).
 ;;
-;; `agent-shell' currently provides access to Claude Code, Cursor,
-;; Gemini CLI, Goose, Codex, OpenCode, Qwen, and Auggie amongst other agents.
+;; This fork ships built-in configurations for Claude Code and Codex.
+;; (Additional ACP agents can still be configured via `agent-shell-agent-configs'.)
 ;;
 ;; This package depends on the `acp' package to provide the ACP layer
 ;; as per https://agentclientprotocol.com spec.
@@ -54,19 +54,10 @@
 (require 'agent-shell-ui)
 (require 'svg nil :noerror)
 (require 'agent-shell-anthropic)
-(require 'agent-shell-auggie)
-(require 'agent-shell-cursor)
 (require 'agent-shell-diff)
-(require 'agent-shell-google)
-(require 'agent-shell-github)
-(require 'agent-shell-goose)
-(require 'agent-shell-mistral)
 (require 'agent-shell-openai)
-(require 'agent-shell-opencode)
-(require 'agent-shell-qwen)
 (require 'agent-shell-heartbeat)
 (require 'agent-shell-viewport)
-(require 'agent-shell-droid)
 (require 'image)
 
 (declare-function projectile-current-project-files "projectile")
@@ -139,7 +130,7 @@ Example for dynamic per-agent containers:
     (let ((config (agent-shell-get-config buffer)))
       (pcase (map-elt config :identifier)
         (\\='claude-code \\='(\"docker\" \"exec\" \"claude-dev\" \"--\"))
-        (\\='gemini-cli \\='(\"docker\" \"exec\" \"gemini-dev\" \"--\"))
+        (\\='codex \\='(\"docker\" \"exec\" \"codex-dev\" \"--\"))
         (_ \\='(\"devcontainer\" \"exec\" \".\")))))
 
 Example for per-session containers:
@@ -253,7 +244,7 @@ Can be one of:
                  (const :tag "No header" nil))
   :group 'agent-shell)
 
-(defcustom agent-shell-show-welcome-message t
+(defcustom agent-shell-show-welcome-message nil
   "Non-nil to show welcome message."
   :type 'boolean
   :group 'agent-shell)
@@ -314,19 +305,9 @@ Returns an alist with all specified values."
 (defun agent-shell--make-default-agent-configs ()
   "Create a list of default agent configs.
 
-This function aggregates agents from OpenAI, Anthropic, Google,
-Goose, Cursor, Auggie, and others."
-  (list (agent-shell-auggie-make-agent-config)
-        (agent-shell-anthropic-make-claude-code-config)
-        (agent-shell-openai-make-codex-config)
-        (agent-shell-cursor-make-agent-config)
-        (agent-shell-droid-make-agent-config)
-        (agent-shell-github-make-copilot-config)
-        (agent-shell-google-make-gemini-config)
-        (agent-shell-goose-make-agent-config)
-        (agent-shell-mistral-make-config)
-        (agent-shell-opencode-make-agent-config)
-        (agent-shell-qwen-make-agent-config)))
+This fork ships built-in configs for Claude Code and Codex."
+  (list (agent-shell-anthropic-make-claude-code-config)
+        (agent-shell-openai-make-codex-config)))
 
 (defcustom agent-shell-agent-configs
   (agent-shell--make-default-agent-configs)
@@ -891,10 +872,10 @@ otherwise returns COMMAND unchanged."
                   .toolCallId
                   (append (list (cons :status (map-elt update 'status))
                                 (cons :content (map-elt update 'content)))
-                          ;; OpenCode reports bash as title in tool_call notification
-                          ;; without a command. tool_call_update notification may
-                          ;; now have the command so upgrade the title to command
-                          ;; as it's more useful.
+                          ;; Some agents report "bash" as the tool title in
+                          ;; tool call notifications without the underlying
+                          ;; command. `tool_call_update' may include the command,
+                          ;; so upgrade the title to the command when available.
                           ;; See https://github.com/xenodium/agent-shell/issues/182
                           (when-let* ((should-upgrade-title
                                        (string= (map-nested-elt state `(:tool-calls ,.toolCallId :title))
@@ -2170,7 +2151,7 @@ Returns a MIME type like \"image/png\" or \"image/jpeg\"."
     (setq header-line-format (agent-shell--make-header (agent-shell--state)))
     (force-mode-line-update))))
 
-(defun agent-shell--fetch-agent-icon (icon-name)
+	(defun agent-shell--fetch-agent-icon (icon-name)
   "Download icon with ICON-NAME from GitHub, only if it exists, and save as binary.
 
 Names can be found at https://github.com/lobehub/lobe-icons/tree/master/packages/static-png
@@ -2184,12 +2165,12 @@ Icon names starting with https:// are downloaded directly from that location."
                   (concat "https://raw.githubusercontent.com/lobehub/lobe-icons/refs/heads/master/packages/static-png/"
                           mode "/" icon-name)))
            (filename (if is-url
-                         ;; For URLs, sanitize to create readable filename
-                         ;; e.g., "https://opencode.ai/favicon.svg" -> "opencode.ai-favicon.svg"
-                         (replace-regexp-in-string
-                          "[/:]" "-"
-                          (replace-regexp-in-string
-                           "^https?://" ""
+	                         ;; For URLs, sanitize to create readable filename
+	                         ;; e.g., "https://example.com/favicon.svg" -> "example.com-favicon.svg"
+	                         (replace-regexp-in-string
+	                          "[/:]" "-"
+	                          (replace-regexp-in-string
+	                           "^https?://" ""
                            url))
                        ;; For lobe-icons names, use the original filename
                        (file-name-nondirectory url)))
