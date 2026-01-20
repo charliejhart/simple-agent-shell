@@ -426,8 +426,6 @@ Browse through traffic and see if you can spot the issue. For example, if you se
 
 For example, here's what a [[https://agentclientprotocol.com/protocol/schema#session%2Frequest-permission][session/request_permission]] request would look like from the traffic viewer.
 
-[[file:traffic.png]]
-
 Sometimes including a traffic screenshot in an issue is enough. Other times including the full traffic is needed. From the traffic viewer, you can =M-x acp-traffic-save-to= to save as =.traffic=.
 
 ** Where should I file bug or feature request?
