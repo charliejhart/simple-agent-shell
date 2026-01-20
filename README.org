@@ -1,11 +1,11 @@
 #+TITLE: agent-shell
 #+OPTIONS: toc:nil
 
-[[https://melpa.org/#/agent-shell][file:https://melpa.org/packages/agent-shell-badge.svg]]
-
 * Overview
 
 =agent-shell= is a native Emacs =comint= shell for interacting with [[https://agentclientprotocol.com][ACP]] (Agent Client Protocol) agents.
+
+This is a personal fork: [[https://github.com/Togrofi/agent-shell][Togrofi/agent-shell]] (not published on MELPA).
 
 This fork ships built-in configurations for:
 - Anthropic Claude Code (=claude-code-acp=)
@@ -14,7 +14,7 @@ This fork ships built-in configurations for:
 * Requirements
 
 - Emacs 29.1+
-- MELPA packages: =agent-shell= (installs =acp= and =shell-maker=)
+- Emacs packages: =acp= and =shell-maker=
 - External agent executables available on =PATH=:
   - =claude-code-acp=
   - =codex-acp=
@@ -37,19 +37,26 @@ Follow [[https://github.com/zed-industries/codex-acp][zed-industries/codex-acp]]
 
 * Installation
 
-** MELPA (=use-package=)
+** Emacs 29+ (=package-vc=)
+
+#+begin_src emacs-lisp
+(require 'package-vc)
+(package-vc-install '(agent-shell :url "https://github.com/Togrofi/agent-shell.git"))
+#+end_src
+
+** straight.el (=use-package=)
 
 #+begin_src emacs-lisp
 (use-package agent-shell
-  :ensure t)
+  :straight (agent-shell :type git :host github :repo "Togrofi/agent-shell"))
 #+end_src
 
 ** Doom Emacs (=package!=)
 
 #+begin_src emacs-lisp
-(package! shell-maker)
 (package! acp)
-(package! agent-shell)
+(package! shell-maker)
+(package! agent-shell :recipe (:host github :repo "Togrofi/agent-shell"))
 #+end_src
 
 * Configuration
