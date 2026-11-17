@@ -5,7 +5,7 @@
 
 =agent-shell= is a native Emacs =comint= shell for interacting with [[https://agentclientprotocol.com][ACP]] (Agent Client Protocol) agents.
 
-This is a personal fork: [[https://github.com/Togrofi/agent-shell][Togrofi/agent-shell]] (not published on MELPA).
+This is my personal fork of [[https://github.com/xenodium/agent-shell][xenodium/agent-shell]]. It keeps only the two built-in agents below. It also removes MCP server support, container support and the graphical header. It is not on MELPA. For the full package, use upstream.
 
 This fork ships built-in configurations for:
 - Anthropic Claude Code (=claude-code-acp=)
@@ -41,14 +41,14 @@ Follow [[https://github.com/zed-industries/codex-acp][zed-industries/codex-acp]]
 
 #+begin_src emacs-lisp
 (require 'package-vc)
-(package-vc-install '(agent-shell :url "https://github.com/Togrofi/agent-shell.git"))
+(package-vc-install '(agent-shell :url "https://github.com/charliejhart/simple-agent-shell.git"))
 #+end_src
 
 ** straight.el (=use-package=)
 
 #+begin_src emacs-lisp
 (use-package agent-shell
-  :straight (agent-shell :type git :host github :repo "Togrofi/agent-shell"))
+  :straight (agent-shell :type git :host github :repo "charliejhart/simple-agent-shell"))
 #+end_src
 
 ** Doom Emacs (=package!=)
@@ -56,7 +56,7 @@ Follow [[https://github.com/zed-industries/codex-acp][zed-industries/codex-acp]]
 #+begin_src emacs-lisp
 (package! acp)
 (package! shell-maker)
-(package! agent-shell :recipe (:host github :repo "Togrofi/agent-shell"))
+(package! agent-shell :recipe (:host github :repo "charliejhart/simple-agent-shell"))
 #+end_src
 
 * Configuration
